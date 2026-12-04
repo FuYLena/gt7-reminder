@@ -1,6 +1,8 @@
 {
   "entered": [],
   "claimed": [],
-  "sent": [],
+  "sent": [
+    "gtws-2026-finals-tokyo:entry_start"
+  ],
   "tg_offset": 0
 }
