@@ -1,5 +1,5 @@
 {
-  "_format": "entry_start / entry_end / claim_deadline = ISO UTC (e.g. 2026-10-19T08:59:00Z). distribution_date = Perth date (YYYY-MM-DD) or null if not yet known. claim_deadline = null if not officially published (then distribution_date + 14 days is used).",
+  "_format": "entry_start / entry_end / claim_deadline = ISO UTC (e.g. 2026-10-19T08:59:00Z). distribution_date = Perth date (YYYY-MM-DD) or null if not yet known. claim_deadline = null if not officially published (then distribution_date + 14 days is used). | Login campaigns (登入獎勵) use \"type\": \"login\" with login_start / login_end (ISO UTC), days_required (number of daily gifts), rewards; no entry/distribution fields.",
   "campaigns": [
     {
       "id": "gtws-2026-r3-singapore",
@@ -26,6 +26,22 @@
       "distribution_date": "2026-12-22",
       "claim_deadline": null,
       "source_url": "https://www.gran-turismo.com/au/news/00_4459193.html"
+    },
+    {
+      "id": "login-2026-newyear",
+      "type": "login",
+      "name": "GT7 新年登入活動 2026–27",
+      "rewards": [
+        "Day1 6-Star Roulette Ticket (Parts)",
+        "Day2 4-Star Roulette Ticket",
+        "Day3 6-Star Roulette Ticket (Engine)",
+        "Day4 In-game Credits Ticket",
+        "Day5 5-Star Roulette Ticket"
+      ],
+      "login_start": "2026-12-26T00:00:00Z",
+      "login_end": "2027-01-04T23:59:00Z",
+      "days_required": 5,
+      "source_url": "https://www.gran-turismo.com/au/gt7/news/00_3274393.html"
     }
   ]
 }

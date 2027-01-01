@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GT7 Viewers Gift (觀賽領車) reminders -> Telegram.
+"""GT7 Viewers Gift (觀賽領車) and login-bonus (登入獎勵) reminders -> Telegram.
 
 Runs on GitHub Actions. Reads campaigns.json (dates are filled in by a weekly
 Claude task), keeps progress in state.json, and:
@@ -25,6 +25,7 @@ STATE_FILE = os.path.join(HERE, "state.json")
 
 CLAIM_WINDOW_DAYS = 14      # used when the official claim deadline is unknown
 DIST_REMINDER_HOUR = 15     # gifts usually land in the afternoon Perth time
+LOGIN_REMINDER_HOUR = 17    # daily login nudge goes out with the 19:00 Perth run
 WEEKDAYS = "一二三四五六日"
 
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
@@ -149,7 +150,9 @@ def process_updates(state, campaigns):
         c = by_id.get(cid)
         if not c:
             continue
-        if action == "e":
+        if action == "c" and c.get("type") == "login":
+            bucket, reply = "claimed", "✅ 收到：登入獎勵已領完，這個活動不再提醒。"
+        elif action == "e":
             bucket, reply = "entered", "✅ 收到：已報名。之後獎勵送到車庫時會提醒你領。"
         elif action == "c":
             bucket, reply = "claimed", "✅ 收到：已領取，這站不再提醒。"
@@ -234,6 +237,48 @@ def claim_reminder(c, now, state):
     state["sent"].extend(f"{cid}:{k}" for k in due)
 
 
+def login_reminder(c, now, state):
+    """Login campaigns: log in on N separate days inside the window.
+    One nudge per Perth day (evening run), plus the first run after it is added
+    and the last Perth day of the window (which may end in the morning)."""
+    cid = c["id"]
+    if c.get("type") != "login" or cid in state["claimed"]:
+        return
+    if not c.get("login_start") or not c.get("login_end"):
+        return
+    ls = to_perth(c["login_start"])
+    le = to_perth(c["login_end"])
+    if now < ls or now >= le:
+        return
+    today = now.date()
+    key = f"{cid}:login_{today.isoformat()}"
+    sent = set(state["sent"])
+    if key in sent:
+        return
+    first = not any(k.startswith(f"{cid}:login_") for k in sent)
+    last_day = today == le.date()
+    if not (first or last_day or now.hour >= LOGIN_REMINDER_HOUR):
+        return
+    days = c.get("days_required")
+    if last_day:
+        title = "🚨 <b>GT7 登入獎勵：今天最後一天！</b>"
+    else:
+        title = "🎮 <b>GT7 登入獎勵：今天記得登入</b>"
+    lines = [title, f"<b>{esc(c['name'])}</b>"]
+    if c.get("rewards"):
+        lines.append("🎁 " + "、".join(esc(r) for r in c["rewards"]))
+    lines.append(f"⏰ 活動截止：<b>{fmt_dt(le)}</b>（柏斯）")
+    how = "👉 開 GT7 → 進「世界地圖」，每天可領一次，自動送到 車庫 →「禮物」"
+    if days:
+        how += f"（共 {days} 天份，要分 {days} 天登入）"
+    lines.append(how)
+    if c.get("source_url"):
+        lines.append(f'<a href="{c["source_url"]}">官方公告</a>')
+    lines.append("全部領完後按下方按鈕，就不會再提醒。")
+    send("\n".join(lines), [{"text": "✅ 全部領完", "callback_data": f"c|{cid}"}])
+    state["sent"].append(key)
+
+
 def main():
     if not DRY_RUN and (not TOKEN or not CHAT_ID):
         sys.exit("Missing TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID secrets.")
@@ -252,7 +297,8 @@ def main():
     except Exception as e:
         errors.append(f"updates: {e}")
     for c in campaigns:
-        for fn in (entry_reminder, claim_reminder):
+        fns = (login_reminder,) if c.get("type") == "login" else (entry_reminder, claim_reminder)
+        for fn in fns:
             try:
                 fn(c, now, state)
             except Exception as e:
